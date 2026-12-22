@@ -145,3 +145,7 @@ Google Calendar is optional. See [`agent/README.md`](agent/README.md) for the OA
 mcp/      Time Steward MCP server (tools, SQLite schema, smoke test)
 agent/    Mastra agent, terminal app, Studio entry point, wiring test
 ```
+
+## About
+
+Built by **Sunayna Bhikha**, a technical product manager who takes AI/ML products from customer problem to working software. 8 years in engineering, 5 of them in AI and ML. See more at [sunaynabhikha.com](https://sunaynabhikha.com) or reach out on [LinkedIn](https://www.linkedin.com/in/sunaynabhikha).
