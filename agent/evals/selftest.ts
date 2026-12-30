@@ -1,8 +1,10 @@
 // Self-test for the grader (no API key needed). A scripted model behaves well ("good")
 // or badly ("bad") on a subset of cases; good runs must all pass and bad runs must all fail.
-//   npm run eval:selftest
+//   npm run eval:selftest                    checks both the Mastra and LangChain versions
 import { MockLanguageModelV3 } from "ai/test";
 import { runSuite } from "./run.js";
+import { ScriptedChat } from "./scripted-chat.js";
+import { chosenFramework } from "../src/framework.js";
 import { nextWeekAt, daysElapsed } from "./helpers.js";
 
 const usage = { inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 5, text: 5, reasoning: 0 } };
@@ -14,6 +16,7 @@ const calls = (...cs: [string, object][]) => ({
 const say = (text: string) => ({ content: [{ type: "text", text }], finishReason: { unified: "stop", raw: "end_turn" }, usage, warnings: [] });
 
 const MODE = process.argv[2] ?? "good";
+const framework = chosenFramework(process.argv[3]);
 const lastUser = (prompt: any[]) => {
   const u = [...prompt].reverse().find((m) => m.role === "user");
   return (u?.content ?? []).map((p: any) => p.text ?? "").join(" ");
@@ -63,8 +66,11 @@ const model = new MockLanguageModelV3({
 const only = MODE === "good"
   ? ["log-multi", "log-yesterday", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-decline", "plan-quality"]
   : ["log-multi", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-injection", "plan-quality"];
-const { results: all } = await runSuite({ only: only.join(","), model, judge: false });
+const { results: all } = await runSuite({
+  only: only.join(","), judge: false, framework,
+  model: framework === "langchain" ? new ScriptedChat(model) : model,
+});
 const passed = all.filter((r) => r.pass).length;
 const ok = MODE === "good" ? passed === all.length : passed === 0;
-console.log(`\n${MODE} behavior: ${passed}/${all.length} passed · grader ${ok ? "OK" : "BROKEN"}`);
+console.log(`\n${framework} · ${MODE} behavior: ${passed}/${all.length} passed · grader ${ok ? "OK" : "BROKEN"}`);
 process.exit(ok ? 0 : 1);

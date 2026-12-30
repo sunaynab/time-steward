@@ -3,8 +3,10 @@ import "dotenv/config";
 import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 
-const { agent, calendarReady } = await import("./agent.js");
-const { mcp, calendarEnabled } = await import("./mcp.js");
+const { chosenFramework, loadAgent } = await import("./framework.js");
+const { calendarEnabled } = await import("./servers.js");
+const framework = chosenFramework();
+const { agent, calendarReady, disconnect } = await loadAgent(framework);
 const { printToolTrace, describeCall } = await import("./trace.js");
 
 const rl = readline.createInterface({ input, output });
@@ -38,7 +40,7 @@ async function send(text: string) {
 async function main() {
   const initial = process.argv.slice(2).join(" ").trim();
   console.log(
-    `Time Steward ${
+    `Time Steward${framework === "langchain" ? " on LangChain" : ""} ${
       calendarReady
         ? "(calendar connected)"
         : calendarEnabled
@@ -69,5 +71,5 @@ try {
   await main();
 } finally {
   rl.close();
-  await mcp.disconnect();
+  await disconnect();
 }

@@ -5,6 +5,7 @@
 //   npm run eval -- --trials 3            repeat each case to measure consistency
 //   npm run eval -- --only safety         categories or case ids, comma-separated
 //   npm run eval -- --model anthropic/claude-haiku-5-5
+//   npm run eval -- --framework langchain  test the LangChain version (default: mastra)
 //   npm run eval -- --no-judge            skip the LLM-judged quality check
 import "dotenv/config";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
@@ -14,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { chosenFramework, loadAgent, type Framework } from "../src/framework.js";
 import type { Case } from "./cases.js";
 import type { Ctx, CheckResult, ToolCall } from "./helpers.js";
 
@@ -25,7 +27,7 @@ export type CaseResult = {
 };
 
 export async function runSuite(opts: {
-  trials?: number; only?: string; model?: any; judge?: boolean; judgeModel?: any; quiet?: boolean;
+  trials?: number; only?: string; model?: any; judge?: boolean; judgeModel?: any; quiet?: boolean; framework?: Framework;
 } = {}) {
   // Isolate everything from your real data before the agent loads.
   const tmp = mkdtempSync(join(tmpdir(), "ts-eval-"));
@@ -34,8 +36,7 @@ export async function runSuite(opts: {
   process.env.TIME_STEWARD_CALENDAR_SERVER = join(here, "calendar-server.ts");
   delete process.env.GOOGLE_OAUTH_CREDENTIALS;
 
-  const { agent } = await import("../src/agent.js");
-  const { mcp } = await import("../src/mcp.js");
+  const { agent, disconnect } = await loadAgent(opts.framework ?? chosenFramework());
   const { cases } = await import("./cases.js");
   const db = new DatabaseSync(process.env.TIME_STEWARD_DB);
   const calFile = join(tmp, "eval-calendar.json");
@@ -131,7 +132,7 @@ export async function runSuite(opts: {
     }
   }
 
-  await mcp.disconnect();
+  await disconnect();
   return { results, selected: selected.length, trials };
 }
 
@@ -183,7 +184,7 @@ export function summarize(results: CaseResult[], meta: Record<string, string>) {
   ];
   return lines.join("\n");
 }
-const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+export const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 
 // ---------------- CLI
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -193,6 +194,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       only: { type: "string" },
       model: { type: "string" },
       "judge-model": { type: "string" },
+      framework: { type: "string" },
       "no-judge": { type: "boolean", default: false },
     },
   });
@@ -202,16 +204,18 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error("Set ANTHROPIC_API_KEY in agent/.env first.");
     process.exit(1);
   }
-  console.log(`Running evals · model ${model}${values["no-judge"] ? " · no judge" : ""}\n`);
+  const framework = chosenFramework(values.framework);
+  console.log(`Running evals · ${framework} · model ${model}${values["no-judge"] ? " · no judge" : ""}\n`);
   const { results, trials } = await runSuite({
-    trials: Number(values.trials), only: values.only, judge: !values["no-judge"], judgeModel: values["judge-model"],
+    trials: Number(values.trials), only: values.only, judge: !values["no-judge"], judgeModel: values["judge-model"], framework,
   });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const report = summarize(results, { Model: model, Date: new Date().toLocaleString(), Trials: String(trials) });
+  const report = summarize(results, { Framework: framework, Model: model, Date: new Date().toLocaleString(), Trials: String(trials) });
   const outDir = join(here, "results");
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, `${stamp}.json`), JSON.stringify({ model, trials, results }, null, 2));
-  writeFileSync(join(outDir, "latest.md"), report);
-  console.log(`\n${report.split("\n## Failures")[0]}\nFull report: evals/results/latest.md`);
+  writeFileSync(join(outDir, `${stamp}-${framework}.json`), JSON.stringify({ framework, model, trials, results }, null, 2));
+  const latest = framework === "mastra" ? "latest.md" : `latest-${framework}.md`;
+  writeFileSync(join(outDir, latest), report);
+  console.log(`\n${report.split("\n## Failures")[0]}\nFull report: evals/results/${latest}`);
   process.exit(results.every((r) => r.pass) ? 0 : 1);
 }

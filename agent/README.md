@@ -1,6 +1,6 @@
 # Time Steward Agent
 
-A [Mastra](https://mastra.ai) agent that plans your week around your goals and runs a nightly check-in. It uses two MCP servers:
+An agent that plans your week around your goals and runs a nightly check-in. It comes in two versions, [Mastra](https://mastra.ai) (default) and [LangChain](https://docs.langchain.com), tested with the same evals. It uses two MCP servers:
 
 - **steward**: the time-log server in `../mcp` (goals, logging, weekly summaries)
 - **calendar** (optional): [Google Calendar MCP](https://github.com/nspady/google-calendar-mcp). Reads run freely; **every create, update or delete pauses for your y/n approval.**
@@ -26,7 +26,15 @@ npm run checkin     # jump straight into the nightly check-in
 npm run plan        # plan next week
 ```
 
-### Playground (web chat)
+### LangChain version
+
+```bash
+npm run start:langchain
+```
+
+Or set `TIME_STEWARD_FRAMEWORK=langchain` for any command. Your goals and time log are shared between the two versions. Conversations and notes about you are kept separately. It supports `anthropic/` models only.
+
+### Playground (web chat, Mastra version)
 
 ```bash
 npm run playground
@@ -59,7 +67,7 @@ While the Google app stays in test mode, tokens expire every 7 days. Rerun step 
 npm test
 ```
 
-This runs the real agent, MCP server and memory with a scripted mock model, so no API key is needed. It checks that tool calls reach SQLite, that calendar writes pause for approval, that declining blocks the write, and that approving lets it through.
+This runs both versions with the real agent, MCP server and memory with a scripted mock model, so no API key is needed. It checks that tool calls reach SQLite, that calendar writes pause for approval, that declining blocks the write, and that approving lets it through.
 
 ## Evals
 
@@ -85,13 +93,39 @@ npm run eval:selftest                          # prove the grader catches failur
 
 Results print to the terminal and are saved to `evals/results/latest.md` (a shareable summary) plus a timestamped JSON file with every reply and tool call. A full run makes roughly 40–60 model calls.
 
+## Mastra vs. LangChain
+
+```bash
+npm run eval:compare -- --trials 3 --model anthropic/claude-haiku-5-5
+```
+
+This runs all 16 cases on both versions and writes `evals/results/compare.md`: pass rates by category, speed, tokens, and which cases came out differently.
+
+What is the same: the core prompt, both MCP servers, the approval policy, the model, the cases and the scoring.
+
+What each framework handles its own way:
+
+| | Mastra | LangChain |
+|---|---|---|
+| Agent | `Agent` | `createAgent`, running on LangGraph |
+| Approval | `requireToolApproval` on the MCP server | `humanInTheLoopMiddleware`, one pause per write |
+| Conversation memory | `Memory`, last 20 messages | SQLite checkpointer, trimmed to about 20 messages in middleware |
+| Notes about you | Built-in working memory with its own longer instructions | A small `update_about_me` tool |
+| Tool errors | Returned to the model by default | Returned through `toolErrorMiddleware` |
+| Web playground | Mastra Studio | Not set up |
+
+The memory instructions differ in length, so expect some gap in tokens per case that isn't about the agent loop itself.
+
 ## Layout
 
 ```
-src/mcp.ts     MCPClient: steward server + optional calendar, approval policy
-src/agent.ts   Agent, instructions, memory, Mastra instance with storage
-src/cli.ts     Terminal chat with approve/decline prompts
-src/mastra/    Entry point for the Studio playground
-test/          Wiring test + fake calendar server
-evals/         Eval cases, runner, stand-in calendar, grader self-test
+src/instructions.ts      System prompt, shared
+src/servers.ts           MCP servers and approval policy, shared
+src/agent.ts, mcp.ts     Mastra version
+src/langchain/agent.ts   LangChain version
+src/framework.ts         Picks which version to run
+src/cli.ts               Terminal chat with approve/decline prompts
+src/mastra/              Entry point for the Studio playground
+test/                    Wiring tests + fake calendar server
+evals/                   Eval cases, runner, comparison, stand-in calendar, grader self-test
 ```
