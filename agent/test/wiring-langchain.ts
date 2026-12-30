@@ -113,6 +113,21 @@ try {
   assert.equal(recentMessages(long.slice(0, 5)).length, 5);
   console.log("✓ long conversations are trimmed safely");
 
+  // 7. A failed transaction leaves nothing behind.
+  const { BuiltInDatabase } = await import("../src/langchain/database.js");
+  const db = new BuiltInDatabase(":memory:");
+  db.exec("CREATE TABLE t (n INTEGER)");
+  const insert = db.transaction((fail: boolean) => {
+    db.prepare("INSERT INTO t VALUES (1)").run();
+    if (fail) throw new Error("stop");
+  });
+  assert.throws(() => insert(true), /stop/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM t").get()!.n, 0);
+  insert(false);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM t").get()!.n, 1);
+  db.close();
+  console.log("✓ memory writes are all or nothing");
+
   console.log("\nAll LangChain wiring checks passed.");
 } finally {
   await disconnect();

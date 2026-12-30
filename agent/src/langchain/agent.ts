@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { instructions } from "../instructions.js";
 import { calendarApproval, calendarEnabled, calendarServer, stewardServer } from "../servers.js";
+import { BuiltInDatabase } from "./database.js";
 
 const DATA_DIR = join(homedir(), ".time-steward");
 mkdirSync(DATA_DIR, { recursive: true });
@@ -36,7 +37,7 @@ const mcpTools = await client.getTools();
 export const calendarReady = calendarEnabled && mcpTools.some((t) => t.name.startsWith("calendar_"));
 
 // ---------- memory: the conversation and paused runs in SQLite, plus durable notes about the user
-const checkpointer = SqliteSaver.fromConnString(join(DATA_DIR, "langchain.db"));
+const checkpointer = new SqliteSaver(new BuiltInDatabase(join(DATA_DIR, "langchain.db")) as any);
 
 const NOTES_FILE = join(DATA_DIR, "langchain-notes.json");
 const NOTES_TEMPLATE = `- Typical wake time:

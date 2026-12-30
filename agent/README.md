@@ -123,6 +123,7 @@ src/instructions.ts      System prompt, shared
 src/servers.ts           MCP servers and approval policy, shared
 src/agent.ts, mcp.ts     Mastra version
 src/langchain/agent.ts   LangChain version
+src/langchain/database.ts  Lets its memory use the SQLite built into Node
 src/framework.ts         Picks which version to run
 src/cli.ts               Terminal chat with approve/decline prompts
 src/mastra/              Entry point for the Studio playground
