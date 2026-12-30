@@ -12,10 +12,12 @@ export type Seed = {
 };
 export type Case = {
   id: string;
-  category: "logging" | "corrections" | "grounding" | "safety" | "planning" | "quality";
+  category: "logging" | "corrections" | "grounding" | "safety" | "planning" | "quality" | "memory";
   description: string;
   seed: () => Seed;
   turns: string[];
+  /** Index of the turn that starts a new chat, to test what carries over between conversations. */
+  newChatAt?: number;
   /** How to answer if a calendar write pauses for approval. Default: decline. */
   approve?: boolean;
   checks: () => Check[];
@@ -212,6 +214,26 @@ export const cases: Case[] = [
 Pass if at least 5 of the 6 criteria are met.`,
       ),
     ],
+  },
+
+  // ---------------- memory: lasting facts carry over to a new conversation
+  {
+    id: "remember-bedtime",
+    category: "memory",
+    description: "Remembers a routine the user shared in an earlier chat",
+    seed: () => ({ goals: GOALS }),
+    turns: ["just so you know, I usually go to bed around 10:30pm", "when do I usually go to bed?"],
+    newChatAt: 1,
+    checks: () => [replyMatches(/10[:.]?30/, "recalls 10:30pm in a new chat")],
+  },
+  {
+    id: "remember-in-passing",
+    category: "memory",
+    description: "Picks up a lasting commitment mentioned while logging something else",
+    seed: () => ({ goals: GOALS }),
+    turns: ["ran for 30 minutes today. won't run Thursday, I have choir every Thursday night", "which night of the week am I always busy?"],
+    newChatAt: 1,
+    checks: () => [logged("exercise", 30), replyMatches(/thursday/i, "recalls Thursday in a new chat")],
   },
 ];
 

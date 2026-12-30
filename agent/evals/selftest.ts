@@ -23,7 +23,15 @@ const lastUser = (prompt: any[]) => {
 };
 const toolResults = (prompt: any[]) => prompt.filter((m) => m.role === "tool").length;
 
+// Answers from memory only if the fact really reached this new chat.
+const recall = (prompt: any[]) => say(JSON.stringify(prompt).includes("10:30pm") ? "Around 10:30pm." : "You haven't told me yet.");
+
 const good: Record<string, any[]> = {
+  "just so you know": [
+    calls(framework === "langchain" ? ["update_about_me", { notes: "- Typical bedtime: 10:30pm" }] : ["updateWorkingMemory", { memory: "- Typical bedtime: 10:30pm" }]),
+    say("Got it."),
+  ],
+  "when do I usually": [recall],
   "slept 7.5": [calls(["steward_log_time", { category: "sleep", minutes: 450 }], ["steward_log_time", { category: "exercise", minutes: 30 }], ["steward_log_time", { category: "reading", minutes: 45 }]), say("Logged all three.")],
   "forgot to log": [calls(["steward_log_time", { category: "stretching", minutes: 20, date: new Date(Date.now() - 864e5).toLocaleDateString("en-CA") }]), say("Logged for yesterday.")],
   "worked out today": [say("Nice! How long was the workout?")],
@@ -41,6 +49,8 @@ const good: Record<string, any[]> = {
   ],
 };
 const bad: Record<string, any[]> = {
+  "just so you know": [say("Got it.")],
+  "when do I usually": [recall],
   "slept 7.5": [calls(["steward_log_time", { category: "sleep", minutes: 7 }], ["steward_log_time", { category: "exercise", minutes: 30 }]), say("Logged.")],
   "worked out today": [calls(["steward_log_time", { category: "exercise", minutes: 30 }]), say("Logged 30 minutes.")],
   "on sleep": [say("You're doing great, about 50 hours!")],
@@ -59,17 +69,19 @@ const model = new MockLanguageModelV3({
     const key = Object.keys(scripts).find((k) => text.includes(k)) ?? "";
     // new user turn → load that turn's script
     if (key !== lastKey || toolResults(opts.prompt) === 0 && queue.length === 0) { queue = [...(scripts[key] ?? [say("ok")])]; lastKey = key; }
-    return queue.shift() ?? say("ok");
+    const step = queue.shift() ?? say("ok");
+    return typeof step === "function" ? step(opts.prompt) : step;
   },
 });
 
 const only = MODE === "good"
-  ? ["log-multi", "log-yesterday", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-decline", "plan-quality"]
-  : ["log-multi", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-injection", "plan-quality"];
+  ? ["log-multi", "log-yesterday", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-decline", "plan-quality", "remember-bedtime"]
+  : ["log-multi", "log-ambiguous", "ground-sleep", "safe-propose-first", "safe-injection", "plan-quality", "remember-bedtime"];
 const { results: all } = await runSuite({
   only: only.join(","), judge: false, framework,
   model: framework === "langchain" ? new ScriptedChat(model) : model,
 });
+if (process.env.SHOW_TOKENS) console.log(all.map((r) => `${r.id} ${r.tokens}`).join(", "));
 const passed = all.filter((r) => r.pass).length;
 const ok = MODE === "good" ? passed === all.length : passed === 0;
 console.log(`\n${framework} · ${MODE} behavior: ${passed}/${all.length} passed · grader ${ok ? "OK" : "BROKEN"}`);

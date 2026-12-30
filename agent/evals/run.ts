@@ -36,7 +36,7 @@ export async function runSuite(opts: {
   process.env.TIME_STEWARD_CALENDAR_SERVER = join(here, "calendar-server.ts");
   delete process.env.GOOGLE_OAUTH_CREDENTIALS;
 
-  const { agent, disconnect } = await loadAgent(opts.framework ?? chosenFramework());
+  const { agent, disconnect, cumulativeUsage } = await loadAgent(opts.framework ?? chosenFramework());
   const { cases } = await import("./cases.js");
   const db = new DatabaseSync(process.env.TIME_STEWARD_DB);
   const calFile = join(tmp, "eval-calendar.json");
@@ -80,11 +80,13 @@ export async function runSuite(opts: {
         writeFileSync(calFile, JSON.stringify({ events: (seed.calendar ?? []).map((e, i) => ({ id: `seed${i + 1}`, ...e })), writes: [] }));
 
         // run the conversation in a fresh memory thread
-        const memory = { resource: `eval-${c.id}-${trial}-${Date.now()}`, thread: `eval-${c.id}-${trial}` };
+        let memory = { resource: `eval-${c.id}-${trial}-${Date.now()}`, thread: `eval-${c.id}-${trial}` };
         const calls: ToolCall[] = [];
         const seen = new Set<string>();
-        const record = (r: any, turn: number) => {
-          res.tokens += r?.usage?.totalTokens ?? 0;
+        const record = (r: any, turn: number, before?: any) => {
+          const tokens = (x: any) => x?.usage?.totalTokens ?? 0;
+          // After an approval, Mastra reports the whole run again, so count only what's new.
+          res.tokens += tokens(r) - (cumulativeUsage ? tokens(before) : 0);
           for (const s of r?.steps ?? [])
             for (const tc of s.toolCalls ?? []) {
               const p = tc.payload ?? tc;
@@ -95,6 +97,7 @@ export async function runSuite(opts: {
         };
         const extra = opts.model ? { model: opts.model } : {};
         for (const [turn, text] of c.turns.entries()) {
+          if (turn === c.newChatAt) memory = { ...memory, thread: `${memory.thread}-new` };
           let r: any = await agent.generate(text, { memory, ...extra });
           record(r, turn);
           while (r.finishReason === "suspended") {
@@ -104,8 +107,9 @@ export async function runSuite(opts: {
               calls.push({ tool: String(p.toolName).replace(/^calendar_/, ""), args: p.args, turn, suspended: true });
             }
             const o = { runId: r.runId, toolCallId: p.toolCallId, memory, ...extra };
+            const before = r;
             r = c.approve ? await agent.approveToolCallGenerate(o) : await agent.declineToolCallGenerate({ ...o, reason: "The user declined." });
-            record(r, turn);
+            record(r, turn, before);
           }
           res.replies.push(r.text ?? "");
         }

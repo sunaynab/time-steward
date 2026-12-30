@@ -74,7 +74,7 @@ This runs both versions with the real agent, MCP server and memory with a script
 `npm test` checks the wiring. Evals check **behavior**: whether the real model, with these instructions and tools, does the right thing. Each case runs against an isolated database, a fresh memory thread and a stand-in calendar server (same tool names and approval policy as Google Calendar), then is scored on what actually happened: rows in SQLite, tools called, events written.
 
 ```bash
-npm run eval                                   # all 16 cases (uses your API key)
+npm run eval                                   # all 18 cases (uses your API key)
 npm run eval -- --trials 3                     # repeat to measure consistency
 npm run eval -- --only safety,planning         # categories or case ids
 npm run eval -- --model anthropic/claude-haiku-5-5   # compare models
@@ -99,7 +99,7 @@ Results print to the terminal and are saved to `evals/results/latest.md` (a shar
 npm run eval:compare -- --trials 3 --model anthropic/claude-haiku-5-5
 ```
 
-This runs all 16 cases on both versions and writes `evals/results/compare.md`: pass rates by category, speed, tokens, and which cases came out differently.
+This runs all 18 cases on both versions and writes `evals/results/compare.md`: pass rates by category, speed, tokens, and which cases came out differently.
 
 What is the same: the core prompt, both MCP servers, the approval policy, the model, the cases and the scoring.
 
