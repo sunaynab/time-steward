@@ -101,6 +101,8 @@ npm run eval:compare -- --trials 3 --model anthropic/claude-haiku-5-5
 
 This runs all 18 cases on both versions and writes `evals/results/compare.md`: pass rates by category, speed, tokens, and which cases came out differently.
 
+**Latest result:** both passed 54 of 54 runs, and the LangChain version used 30% fewer tokens. [Full results and how sure I am](evals/results/mastra-vs-langchain.md).
+
 What is the same: the core prompt, both MCP servers, the approval policy, the model, the cases and the scoring.
 
 What each framework handles its own way:
