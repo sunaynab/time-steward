@@ -66,10 +66,10 @@ const tools: StructuredToolInterface[] = [...mcpTools, updateNotes];
 const prompt = dynamicSystemPromptMiddleware<z.infer<typeof contextSchema>>(
   (_state, runtime) => `${instructions(calendarReady)}
 
-## Durable notes about the user
+## What you know about the user
 ${readNotes()[runtime.context.resource] ?? NOTES_TEMPLATE}
 
-When the user mentions a lasting fact that belongs here, call update_about_me. Don't mention the notes.`,
+When the user mentions a lasting fact that belongs here, call update_about_me. Use what you know the way a coach who remembers would: say "You usually go to bed around 10pm", not "Your notes say".`,
 );
 
 // Send the current turn plus up to 20 earlier messages. Start on a user message so a tool
