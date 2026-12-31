@@ -7,7 +7,14 @@ A personal AI agent that plans my week around what matters to me, then checks in
 
 I set weekly goals (8.5 hours of sleep a night, runs, stretching, non-fiction reading, side-project time, a weekend chore block, and a cap on TV) and tell the agent what I did in plain language: *"ran 30 min, watched 2 hours of TV."* It logs each activity, compares planned against actual time, adjusted for how far into the week I am, and flags where I'm drifting. On Sundays it finds open time on my Google Calendar and proposes blocks to close the gaps. **Nothing is written to my calendar without my approval.**
 
-Built with **TypeScript**, **[Mastra](https://mastra.ai)**, **[LangChain](https://docs.langchain.com)**, the **Model Context Protocol (MCP)**, **Claude**, and **SQLite**.
+## Built with
+
+| | |
+|---|---|
+| **AI agent** | [LangChain](https://docs.langchain.com) on LangGraph, [Mastra](https://mastra.ai), Claude |
+| **Tools and data** | Model Context Protocol (MCP) servers, Google Calendar, SQLite |
+| **Language** | TypeScript |
+| **Skills it covers** | Agent design, human approval for every calendar change, memory across chats, evals, comparing frameworks on quality and cost |
 
 The agent comes in two versions, Mastra (default) and LangChain, tested with the same evals. Both passed every case, and the LangChain version used 30% fewer tokens: [results and my pick](agent/evals/results/mastra-vs-langchain.md). The diagrams below show the Mastra version.
 
